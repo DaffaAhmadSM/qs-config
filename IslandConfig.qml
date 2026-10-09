@@ -108,7 +108,7 @@ Singleton {
   property int notifPilePeek: 6
   property int notifPileInset: 6
   property int notifPileMax: 3
-  property int notifAnimStagger: 40 // ms between staggered rows when fanning/staggering
+  property int notifAnimStagger: 0 // ms between staggered rows when fanning/staggering
   property int notifCardPadding: 10
   property int notifCardSpacing: 8
   property int notifCardRadius: 14
@@ -140,7 +140,7 @@ Singleton {
   // Movement (slide / height / rotation / scale) collapses to 0 with reduceMotion;
   // opacity and colour fades keep animationDuration. Qt has no
   // prefers-reduced-motion query, this flag is the manual equivalent.
-  property bool reduceMotion: true
+  property bool reduceMotion: false
   readonly property int motionDuration: reduceMotion ? 0 : animationDuration
   readonly property int pressDuration: reduceMotion ? 0 : 160
 

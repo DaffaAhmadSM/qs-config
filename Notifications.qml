@@ -282,8 +282,17 @@ Singleton {
   property var dismissQueue: []
   property int dismissHead: 0
 
-  function queueDismiss(notification): void {
-    root.dismissQueue.push(notification)
+  // Reduced motion / no stagger drains the queue immediately; otherwise the
+  // timer drains it one per tick. Dismissal always happens over the queue, never
+  // while iterating `values` (which mutates on each dismissal).
+  function flushDismiss(): void {
+    if (IslandConfig.reduceMotion || IslandConfig.notifAnimStagger <= 0) {
+      while (root.dismissHead < root.dismissQueue.length)
+        root.dismissQueue[root.dismissHead++].dismiss()
+      root.dismissQueue.length = 0
+      root.dismissHead = 0
+      return
+    }
     if (!staggerTimer.running)
       staggerTimer.start()
   }
@@ -292,13 +301,15 @@ Singleton {
     const live = root.server.trackedNotifications.values
     for (let i = 0; i < live.length; i++)
       if ((live[i].appName || "") === appName)
-        root.queueDismiss(live[i])
+        root.dismissQueue.push(live[i])
+    root.flushDismiss()
   }
 
   function clearAll(): void {
     const live = root.server.trackedNotifications.values
     for (let i = 0; i < live.length; i++)
-      root.queueDismiss(live[i])
+      root.dismissQueue.push(live[i])
+    root.flushDismiss()
     if (toastModel.count > 0)
       toastModel.clear()
   }
@@ -308,23 +319,13 @@ Singleton {
     interval: IslandConfig.notifAnimStagger
     repeat: true
     onTriggered: {
-      // Reduced motion / no stagger: drain the snapshot in one tick, dismissing
-      // from the queue (not the live list) so the iteration is safe.
-      if (IslandConfig.reduceMotion || IslandConfig.notifAnimStagger <= 0) {
-        while (root.dismissHead < root.dismissQueue.length) {
-          const n = root.dismissQueue[root.dismissHead++]
-          if (n)
-            n.dismiss()
-        }
-      } else if (root.dismissHead < root.dismissQueue.length) {
-        const next = root.dismissQueue[root.dismissHead++]
-        if (next)
-          next.dismiss()
+      if (root.dismissHead >= root.dismissQueue.length) {
+        stop()
+        root.dismissQueue.length = 0
+        root.dismissHead = 0
         return
       }
-      stop()
-      root.dismissQueue.length = 0
-      root.dismissHead = 0
+      root.dismissQueue[root.dismissHead++].dismiss()
     }
   }
 }

@@ -131,20 +131,18 @@ Returns whether the named group is expanded.
 #### toggleGroup(appName) : void
 Flips the expanded state of the named group (reassigning `expandedGroups`).
 
-#### queueDismiss(notification) : void
-Appends the notification to `dismissQueue` (in place) and starts the stagger
-timer if it is not running. The timer drains the queue with a head pointer, so
-each notification is dismissed one at a time and animates out individually.
-Under reduced motion (or a non-positive stagger) the timer drains the whole
-queue in one tick.
+#### flushDismiss() : void
+Drains `dismissQueue`. Under reduced motion (or a non-positive stagger) it
+dismisses every queued notification immediately and resets the queue; otherwise
+it starts the stagger timer, which dismisses one per tick. Dismissal always runs
+over the queue, never while iterating the live `values` list.
 
 #### dismissGroup(appName) : void
-Enqueues every currently tracked notification belonging to `appName` for
-staggered dismissal.
+Dismisses every currently tracked notification belonging to `appName`: enqueues
+the matches, then calls `flushDismiss`.
 
 #### clearAll() : void
-Enqueues every tracked notification for staggered dismissal and empties
-`toasts`.
+Dismisses every tracked notification and empties `toasts`.
 
 ## 7. Inter-Component Interactions
 
