@@ -54,7 +54,8 @@ only that key plus display metadata.
 | `nidToKey` | var | `{}` | No | Map of notification id (`appName` + NUL + `id`) to `key`. |
 | `nextKey` | int | 1 | No | Monotonic counter used to allocate stable keys. |
 | `expandedGroups` | var | `{}` | No | Map of app name to expanded (bool). Reassigned on toggle so bindings re-evaluate. |
-| `dismissQueue` | var | `[]` | No | Pending notifications to dismiss one-by-one by the stagger timer. |
+| `dismissQueue` | var | `[]` | No | Pending notifications to dismiss one-by-one by the stagger timer. Appended in place. |
+| `dismissHead` | int | 0 | No | Read cursor into `dismissQueue`; advanced as the timer drains it. |
 
 ### Model role reference (`display`)
 
@@ -95,10 +96,6 @@ Returns the `Notification` for `key`, or `null` if absent.
 #### rowIndexFor(nid) : int
 Linear scan of `display` returning the first row whose `nid` matches, or `-1`.
 
-#### liveList() : var
-Returns a plain JS-array copy of the server's tracked notifications (its
-`.values` is array-like rather than a JS array).
-
 #### reconcile() : void
 Rebuilds `display` incrementally: removes card rows whose notification is gone,
 inserts rows for new notifications at the start of their group (newest first),
@@ -134,15 +131,20 @@ Returns whether the named group is expanded.
 #### toggleGroup(appName) : void
 Flips the expanded state of the named group (reassigning `expandedGroups`).
 
-#### dismissStaggered(items) : void
-Appends notifications to `dismissQueue` and starts the stagger timer, so each is
-dismissed one at a time and animates out individually.
+#### queueDismiss(notification) : void
+Appends the notification to `dismissQueue` (in place) and starts the stagger
+timer if it is not running. The timer drains the queue with a head pointer, so
+each notification is dismissed one at a time and animates out individually.
+Under reduced motion (or a non-positive stagger) the timer drains the whole
+queue in one tick.
 
 #### dismissGroup(appName) : void
-Dismisses all currently tracked notifications belonging to `appName`.
+Enqueues every currently tracked notification belonging to `appName` for
+staggered dismissal.
 
 #### clearAll() : void
-Dismisses every tracked notification and empties `toasts`.
+Enqueues every tracked notification for staggered dismissal and empties
+`toasts`.
 
 ## 7. Inter-Component Interactions
 

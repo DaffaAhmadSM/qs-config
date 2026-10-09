@@ -77,9 +77,13 @@ Singleton {
     if (key === undefined)
       key = root.nextKey++
     root.nidToKey[nid] = key
-    // Reassign so bindings on objectFor() see a replacement notification that
-    // reuses a key while prune is lagging.
-    if (root.objectMap[key] !== notification) {
+    const current = root.objectMap[key]
+    // A new key is set in place: keyOf runs before the row/delegate that binds
+    // objectFor() is created, so it needs no reassignment. A reused key with a
+    // different object is reassigned so existing objectFor() bindings re-fire.
+    if (current === undefined)
+      root.objectMap[key] = notification
+    else if (current !== notification) {
       const next = Object.assign({}, root.objectMap)
       next[key] = notification
       root.objectMap = next
@@ -105,16 +109,6 @@ Singleton {
       if (displayModel.get(i).nid === nid)
         return i
     return -1
-  }
-
-  // Plain copy of the server's list (its `.values` is array-like, not a JS
-  // array).
-  function liveList(): var {
-    const v = root.server.trackedNotifications.values
-    const out = []
-    for (let i = 0; i < v.length; i++)
-      out.push(v[i])
-    return out
   }
 
   // ponytail: full reconcile is O(notifications × display rows); fine to a few
@@ -179,17 +173,14 @@ Singleton {
     for (let i = 0; i < toastModel.count; i++)
       toastKeys[toastModel.get(i).key] = true
 
-    const nidMap = ({})
-    const objMap = ({})
+    // Drop stale keys in place instead of rebuilding both maps.
     for (const nid in root.nidToKey) {
       const key = root.nidToKey[nid]
-      if (liveNids[nid] || toastKeys[key]) {
-        nidMap[nid] = key
-        objMap[key] = root.objectMap[key]
+      if (!liveNids[nid] && !toastKeys[key]) {
+        delete root.nidToKey[nid]
+        delete root.objectMap[key]
       }
     }
-    root.nidToKey = nidMap
-    root.objectMap = objMap
   }
 
   Timer {
@@ -286,23 +277,30 @@ Singleton {
 
   // ---- Dismissal ----
 
-  // Dismissed one at a time so each row animates out individually.
+  // Dismissed one at a time so each row animates out individually. The array is
+  // appended in place and drained with a head pointer; no per-call copy.
   property var dismissQueue: []
+  property int dismissHead: 0
 
-  function dismissStaggered(items): void {
-    root.dismissQueue = root.dismissQueue.concat(items)
+  function queueDismiss(notification): void {
+    root.dismissQueue.push(notification)
     if (!staggerTimer.running)
       staggerTimer.start()
   }
 
   function dismissGroup(appName): void {
-    root.dismissStaggered(root.liveList().filter(n => (n.appName || "") === appName))
+    const live = root.server.trackedNotifications.values
+    for (let i = 0; i < live.length; i++)
+      if ((live[i].appName || "") === appName)
+        root.queueDismiss(live[i])
   }
 
   function clearAll(): void {
-    root.dismissStaggered(root.liveList())
-    while (toastModel.count > 0)
-      dropAt(toastModel.count - 1)
+    const live = root.server.trackedNotifications.values
+    for (let i = 0; i < live.length; i++)
+      root.queueDismiss(live[i])
+    if (toastModel.count > 0)
+      toastModel.clear()
   }
 
   Timer {
@@ -310,13 +308,23 @@ Singleton {
     interval: IslandConfig.notifAnimStagger
     repeat: true
     onTriggered: {
-      if (root.dismissQueue.length === 0) {
-        stop()
+      // Reduced motion / no stagger: drain the snapshot in one tick, dismissing
+      // from the queue (not the live list) so the iteration is safe.
+      if (IslandConfig.reduceMotion || IslandConfig.notifAnimStagger <= 0) {
+        while (root.dismissHead < root.dismissQueue.length) {
+          const n = root.dismissQueue[root.dismissHead++]
+          if (n)
+            n.dismiss()
+        }
+      } else if (root.dismissHead < root.dismissQueue.length) {
+        const next = root.dismissQueue[root.dismissHead++]
+        if (next)
+          next.dismiss()
         return
       }
-      const next = root.dismissQueue.shift()
-      if (next)
-        next.dismiss()
+      stop()
+      root.dismissQueue.length = 0
+      root.dismissHead = 0
     }
   }
 }

@@ -140,7 +140,7 @@ Singleton {
   // Movement (slide / height / rotation / scale) collapses to 0 with reduceMotion;
   // opacity and colour fades keep animationDuration. Qt has no
   // prefers-reduced-motion query, this flag is the manual equivalent.
-  property bool reduceMotion: false
+  property bool reduceMotion: true
   readonly property int motionDuration: reduceMotion ? 0 : animationDuration
   readonly property int pressDuration: reduceMotion ? 0 : 160
 
