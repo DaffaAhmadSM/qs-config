@@ -1,23 +1,84 @@
 // NotificationSidebar.qml
-// Full-height panel that slides in from the right edge showing tracked
-// notifications grouped by app. Backed by Notifications.display, a stable
-// ListModel, so rows animate in/out instead of the view rebuilding. Groups
-// collapse into a card pile; expanding fans the members downward.
+// Full-height panel that slides in from the right edge: a control centre
+// (do-not-disturb, Wi-Fi, Bluetooth, audio output/microphone, volume and media)
+// above the tracked notifications, grouped by app. Backed by
+// Notifications.display, a stable ListModel, so rows animate in/out instead of
+// the view rebuilding. Groups collapse into a card pile; expanding fans the
+// members downward.
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Controls.Basic
+import Quickshell.Networking
+import Quickshell.Bluetooth
+import Quickshell.Services.Pipewire
 
 Item {
   id: root
 
   required property real uiScale
   required property bool open
+  required property var player // MprisPlayer or null
 
   signal closed()
 
   readonly property real widthPx: Math.round(IslandConfig.notifSidebarWidth * root.uiScale)
   readonly property real pad: Math.round(IslandConfig.notifSidebarPadding * root.uiScale)
   readonly property real gap: Math.round(IslandConfig.notifCardSpacing * root.uiScale)
+  readonly property real controlGap: Math.round(IslandConfig.spacingSm * root.uiScale)
+
+  readonly property var sink: Pipewire.defaultAudioSink
+  readonly property var source: Pipewire.defaultAudioSource
+  readonly property var btAdapter: Bluetooth.defaultAdapter
+  readonly property var wiredDevice: {
+    const devices = Networking.devices.values
+    for (let i = 0; i < devices.length; i++)
+      if (devices[i].type === DeviceType.Wired)
+        return devices[i]
+    return null
+  }
+  readonly property bool lanActive: root.wiredDevice !== null && root.wiredDevice.connected
+  readonly property bool volumeMuted: root.sink !== null && root.sink.audio !== null
+    && root.sink.audio.muted
+
+  // Audio properties are only valid once the node is bound.
+  PwObjectTracker {
+    objects: [root.sink, root.source]
+  }
+
+  function connectivityLabel(): string {
+    if (!Networking.wifiEnabled)
+      return qsTr("Off")
+    switch (Networking.connectivity) {
+    case NetworkConnectivity.Full:
+      return qsTr("Connected")
+    case NetworkConnectivity.Limited:
+      return qsTr("Limited")
+    case NetworkConnectivity.Portal:
+      return qsTr("Portal")
+    case NetworkConnectivity.None:
+      return qsTr("Offline")
+    default:
+      return qsTr("Unknown")
+    }
+  }
+
+  function bluetoothLabel(): string {
+    if (!root.btAdapter)
+      return qsTr("No adapter")
+    switch (root.btAdapter.state) {
+    case BluetoothAdapterState.Enabled:
+      return qsTr("On")
+    case BluetoothAdapterState.Enabling:
+      return qsTr("Enabling")
+    case BluetoothAdapterState.Disabling:
+      return qsTr("Disabling")
+    case BluetoothAdapterState.Blocked:
+      return qsTr("Blocked")
+    default:
+      return qsTr("Off")
+    }
+  }
 
   // Suppresses the slide animation on the first real geometry pass, so the
   // panel doesn't sweep across the screen when the window is first sized.
@@ -44,6 +105,14 @@ Item {
     radius: 0
     topLeftRadius: Math.round(IslandConfig.notifSidebarRadius * root.uiScale)
     bottomLeftRadius: Math.round(IslandConfig.notifSidebarRadius * root.uiScale)
+
+    // Swallow clicks on the panel background so they can't reach the island's
+    // dismiss catcher and close the sidebar.
+    MouseArea {
+      anchors.fill: parent
+      acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
+      onClicked: {}
+    }
 
     Loader {
       anchors.fill: parent
@@ -74,11 +143,18 @@ Item {
         anchors.margins: root.pad
         spacing: Math.round(IslandConfig.spacingSm * root.uiScale)
 
-        Row {
+        Item {
+          id: headerRow
           width: parent.width
+          readonly property real dndSize: Math.round(IslandConfig.controlIconSize * 1.6 * root.uiScale)
+          height: Math.max(titleText.implicitHeight, dndSize)
 
           Text {
-            width: parent.width - clearBtn.width
+            id: titleText
+            anchors.left: parent.left
+            anchors.verticalCenter: parent.verticalCenter
+            width: Math.max(0, parent.width - clearBtn.width - headerRow.dndSize
+              - 2 * Math.round(IslandConfig.spacingSm * root.uiScale))
             text: qsTr("Notifications")
             color: IslandConfig.foreground
             font.bold: true
@@ -87,6 +163,9 @@ Item {
 
           Text {
             id: clearBtn
+            anchors.right: dndBtn.left
+            anchors.rightMargin: Math.round(IslandConfig.spacingSm * root.uiScale)
+            anchors.verticalCenter: parent.verticalCenter
             text: qsTr("Clear all")
             color: IslandConfig.foreground
             opacity: clearHover.containsMouse ? 1 : 0.6
@@ -105,6 +184,209 @@ Item {
               onClicked: Notifications.clearAll()
             }
           }
+
+          Item {
+            id: dndBtn
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            width: headerRow.dndSize
+            height: headerRow.dndSize
+
+            Accessible.role: Accessible.Button
+            Accessible.name: Notifications.doNotDisturb
+              ? qsTr("Do not disturb on") : qsTr("Do not disturb off")
+            Accessible.checkable: true
+            Accessible.checked: Notifications.doNotDisturb
+            activeFocusOnTab: true
+
+            Icon {
+              anchors.centerIn: parent
+              uiScale: root.uiScale
+              size: IslandConfig.controlIconSize
+              source: Notifications.doNotDisturb
+                ? IslandConfig.notifChipIconMuted : IslandConfig.notifChipIcon
+              color: Notifications.doNotDisturb
+                ? IslandConfig.foreground : IslandConfig.darkerForeground
+            }
+
+            Rectangle {
+              anchors.fill: parent
+              radius: Math.round(IslandConfig.notifCardRadius * root.uiScale / 2)
+              color: "transparent"
+              border.width: 2
+              border.color: IslandConfig.foreground
+              visible: dndBtn.activeFocus
+              Accessible.ignored: true
+            }
+
+            MouseArea {
+              anchors.fill: parent
+              hoverEnabled: true
+              cursorShape: Qt.PointingHandCursor
+              onClicked: Notifications.toggleDnd()
+            }
+          }
+        }
+      }
+
+      // Control centre: connectivity, audio, volume and media.
+      Column {
+        id: controls
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: header.bottom
+        anchors.leftMargin: root.pad
+        anchors.rightMargin: root.pad
+        anchors.topMargin: root.controlGap
+        spacing: root.controlGap
+
+        Row {
+          width: parent.width
+          spacing: root.controlGap
+
+          ControlTile {
+            width: (parent.width - parent.spacing) / 2
+            visible: !root.lanActive
+            uiScale: root.uiScale
+            iconSource: "assets/wifi.svg"
+            label: qsTr("Wi-Fi")
+            status: root.connectivityLabel()
+            active: Networking.wifiEnabled
+            available: Networking.wifiHardwareEnabled
+            onClicked: Networking.wifiEnabled = !Networking.wifiEnabled
+          }
+
+          ControlTile {
+            width: (parent.width - parent.spacing) / 2
+            visible: root.lanActive
+            uiScale: root.uiScale
+            iconSource: "assets/lan.svg"
+            label: qsTr("LAN")
+            status: qsTr("Connected")
+            active: root.lanActive
+            interactive: false
+          }
+
+          ControlTile {
+            width: (parent.width - parent.spacing) / 2
+            uiScale: root.uiScale
+            iconSource: "assets/bluetooth.svg"
+            label: qsTr("Bluetooth")
+            status: root.bluetoothLabel()
+            active: root.btAdapter ? root.btAdapter.enabled : false
+            available: root.btAdapter !== null
+            onClicked: if (root.btAdapter) root.btAdapter.enabled = !root.btAdapter.enabled
+          }
+        }
+
+        ControlTile {
+          width: parent.width
+          uiScale: root.uiScale
+          iconSource: "assets/volume.svg"
+          label: root.sink && root.sink.description ? root.sink.description : qsTr("Output")
+          status: root.sink && root.sink.audio && root.sink.audio.muted ? qsTr("Muted") : qsTr("Active")
+          active: root.sink !== null && root.sink.audio && !root.sink.audio.muted
+          available: root.sink !== null
+          onClicked: if (root.sink && root.sink.audio) root.sink.audio.muted = !root.sink.audio.muted
+        }
+
+        ControlTile {
+          width: parent.width
+          uiScale: root.uiScale
+          iconSource: "assets/mic.svg"
+          label: root.source && root.source.description ? root.source.description : qsTr("Microphone")
+          status: root.source && root.source.audio && root.source.audio.muted ? qsTr("Muted") : qsTr("Active")
+          active: root.source !== null && root.source.audio && !root.source.audio.muted
+          available: root.source !== null
+          onClicked: if (root.source && root.source.audio) root.source.audio.muted = !root.source.audio.muted
+        }
+
+        // Output volume.
+        Item {
+          width: parent.width
+          height: Math.round(IslandConfig.controlRowHeight * root.uiScale)
+
+          Icon {
+            id: volumeIcon
+            anchors.left: parent.left
+            anchors.leftMargin: Math.round(IslandConfig.spacingLg * root.uiScale)
+            anchors.verticalCenter: parent.verticalCenter
+            uiScale: root.uiScale
+            source: "assets/volume.svg"
+            size: IslandConfig.controlIconSize
+            dimmed: !root.sink || !root.sink.audio || root.sink.audio.muted
+          }
+
+          Text {
+            id: volumePct
+            anchors.right: parent.right
+            anchors.rightMargin: Math.round(IslandConfig.spacingLg * root.uiScale)
+            anchors.verticalCenter: parent.verticalCenter
+            text: Math.round(volumeSlider.value * 100) + "%"
+            color: IslandConfig.foreground
+            opacity: root.volumeMuted ? 0.35 : 0.6
+            font.pixelSize: Math.round(IslandConfig.notifAppNameSize * root.uiScale)
+          }
+
+          Slider {
+            id: volumeSlider
+            anchors.left: volumeIcon.right
+            anchors.leftMargin: Math.round(IslandConfig.spacingLg * root.uiScale)
+            anchors.right: volumePct.left
+            anchors.rightMargin: Math.round(IslandConfig.spacingLg * root.uiScale)
+            anchors.verticalCenter: parent.verticalCenter
+            height: parent.height
+            from: 0
+            to: 1
+            enabled: root.sink !== null && root.sink.audio !== null
+            value: root.sink && root.sink.audio ? root.sink.audio.volume : 0
+            onMoved: if (root.sink && root.sink.audio) root.sink.audio.volume = value
+
+            Accessible.role: Accessible.Slider
+            Accessible.name: qsTr("Output volume")
+
+            background: Rectangle {
+              x: volumeSlider.leftPadding
+              y: volumeSlider.topPadding + volumeSlider.availableHeight / 2 - height / 2
+              width: volumeSlider.availableWidth
+              height: Math.round(IslandConfig.volumeTrackHeight * root.uiScale)
+              radius: height / 2
+              color: IslandConfig.darkerForeground
+              opacity: volumeSlider.enabled ? 0.6 : 0.25
+
+              Rectangle {
+                width: volumeSlider.visualPosition * parent.width
+                height: parent.height
+                radius: parent.radius
+                color: IslandConfig.foreground
+              }
+            }
+
+            handle: Rectangle {
+              x: volumeSlider.leftPadding + volumeSlider.visualPosition
+                * (volumeSlider.availableWidth - width)
+              y: volumeSlider.topPadding + volumeSlider.availableHeight / 2 - height / 2
+              width: Math.round(IslandConfig.spacingMd * 1.4 * root.uiScale)
+              height: width
+              radius: width / 2
+              color: IslandConfig.foreground
+              opacity: volumeSlider.enabled ? 1 : 0.4
+            }
+          }
+        }
+
+        MediaView {
+          width: parent.width
+          uiScale: root.uiScale
+          player: root.player
+          visible: root.player !== null
+        }
+
+        Rectangle {
+          width: parent.width
+          height: 1
+          color: IslandConfig.notifCardBorder
+          Accessible.ignored: true
         }
       }
 
@@ -112,9 +394,10 @@ Item {
         id: list
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.top: header.bottom
+        anchors.top: controls.bottom
         anchors.bottom: parent.bottom
         anchors.margins: root.pad
+        anchors.topMargin: root.controlGap
         clip: true
         spacing: 0
         model: Notifications.display
@@ -177,7 +460,9 @@ Item {
           // hugs its first card instead of paying two gaps at every boundary.
           readonly property real topGap: row.header
             ? (row.index === 0 ? 0 : root.gap)
-            : ((row.isStart && row.multi) || row.index === 0 ? 0 : root.gap)
+            : (row.isStart && row.multi
+              ? Math.round(IslandConfig.notifGroupGap * root.uiScale)
+              : (row.index === 0 ? 0 : root.gap))
 
           width: list.width
           clip: true
@@ -232,7 +517,7 @@ Item {
               id: headerItem
 
               width: row.width
-              height: Math.max(groupIcon.visible ? groupIcon.height : 0, chevron.height, groupClear.height, groupToggle.height)
+              height: Math.max(iconSlot.height, chevron.height, groupClear.height, groupToggle.height)
               visible: row.header
 
               Text {
@@ -255,27 +540,37 @@ Item {
                 Accessible.ignored: true
               }
 
-              Image {
-                id: groupIcon
+              // Leading slot mirrors the card thumbnail column; it only takes
+              // space when the app actually has an icon.
+              Item {
+                id: iconSlot
                 anchors.left: chevron.right
                 anchors.verticalCenter: parent.verticalCenter
-                height: Math.round(IslandConfig.notifIconSize * root.uiScale)
-                width: height
-                source: row.appIcon
-                sourceSize: Qt.size(width, height)
-                asynchronous: true
-                fillMode: Image.PreserveAspectFit
-                visible: source !== ""
-                Accessible.ignored: true
+                width: row.appIcon !== ""
+                  ? Math.round(IslandConfig.notifThumbSize * root.uiScale) : 0
+                height: width
+
+                Image {
+                  id: groupIcon
+                  anchors.fill: parent
+                  source: row.appIcon
+                  sourceSize: Qt.size(width, height)
+                  asynchronous: true
+                  fillMode: Image.PreserveAspectFit
+                  visible: source !== ""
+                  Accessible.ignored: true
+                }
               }
 
               Text {
-                anchors.left: groupIcon.visible ? groupIcon.right : chevron.right
-                anchors.leftMargin: groupIcon.visible ? Math.round(IslandConfig.spacingSm * root.uiScale) : 0
+                anchors.left: iconSlot.right
+                anchors.leftMargin: iconSlot.width > 0
+                  ? Math.round(IslandConfig.notifCardSpacing * root.uiScale) : 0
                 anchors.verticalCenter: parent.verticalCenter
                 width: parent.width - x - groupCount.width - groupClear.width
                   - (row.expanded ? groupToggle.width + Math.round(IslandConfig.spacingSm * root.uiScale) : 0)
                   - 2 * Math.round(IslandConfig.spacingSm * root.uiScale)
+                  - Math.round(IslandConfig.notifCardPadding * root.uiScale)
                 elide: Text.ElideRight
                 text: row.appName
                 color: IslandConfig.foreground
@@ -321,6 +616,7 @@ Item {
               Text {
                 id: groupClear
                 anchors.right: parent.right
+                anchors.rightMargin: Math.round(IslandConfig.notifCardPadding * root.uiScale)
                 anchors.verticalCenter: parent.verticalCenter
                 text: qsTr("Clear")
                 color: IslandConfig.foreground
@@ -409,9 +705,12 @@ Item {
       }
 
       Text {
-        anchors.centerIn: parent
-        width: parent.width - 2 * root.pad
+        anchors.left: list.left
+        anchors.right: list.right
+        anchors.top: list.top
+        anchors.bottom: list.bottom
         horizontalAlignment: Text.AlignHCenter
+        verticalAlignment: Text.AlignVCenter
         wrapMode: Text.Wrap
         text: qsTr("No notifications")
         color: IslandConfig.foreground

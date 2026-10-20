@@ -452,6 +452,7 @@ PanelWindow {
     anchors.fill: parent
     uiScale: root.uiScale
     open: root.notificationsOpen
+    player: root.activePlayer
     onClosed: root.notificationsOpen = false
   }
 }

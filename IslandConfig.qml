@@ -111,6 +111,7 @@ Singleton {
   property int notifAnimStagger: 0 // ms between staggered rows when fanning/staggering
   property int notifCardPadding: 10
   property int notifCardSpacing: 8
+  property int notifGroupGap: 6 // space between a group header and its first card
   property int notifCardRadius: 14
   property int notifToastWidth: 320
   property int notifToastGap: 8
@@ -124,6 +125,12 @@ Singleton {
   property color notifCardBorder: darkerForeground
   property color notifCardHoverSurface: lighterBackground2
   property color notifCardHoverBorder: darkerForeground
+
+  // Control centre (sidebar top section)
+  property int controlIconSize: 18
+  property int controlToggleSize: 34
+  property int controlRowHeight: 34
+  property int volumeTrackHeight: 6
 
   // Media view
   property int mediaArtSize: 48
@@ -152,7 +159,7 @@ Singleton {
   property int workspaceDisplayDuration: 1000 // hold the workspace number before swapping back to the clock
 
   // Workspaces widget (top-left bathtub notch dropdown, one per monitor)
-  property bool wsAlwaysShow: false // keep the panel open without hovering
+  property bool wsAlwaysShow: true // keep the panel open without hovering
   property int wsHoverHeight: 24 // top-left hover band that drops the panel
   property int wsNotchTopRadius: 19 // concave fillet where the notch pinches off the top edge
   property int wsNotchBottomRadius: 19 // convex rounding of the notch's bottom corners
