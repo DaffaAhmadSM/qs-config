@@ -58,7 +58,16 @@ PanelWindow {
       ws.activate()
       return
     }
+
     const name = root.hyprMonitor?.name
+    // Lua-configured Hyprland rejects the old hyprlang dispatch strings.
+    if (Hyprland.usingLua) {
+      if (name)
+        Hyprland.dispatch('hl.dsp.focus({ monitor = "' + name + '" })')
+      Hyprland.dispatch('hl.dsp.focus({ workspace = "' + n + '" })')
+      return
+    }
+
     if (name)
       Hyprland.dispatch("focusmonitor " + name)
     Hyprland.dispatch("workspace " + n)
