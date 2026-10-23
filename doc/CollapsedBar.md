@@ -22,10 +22,10 @@ and chip widths between the two geometries.
 
 ## 3. Component Hierarchy and Role
 
-Root is `Item`. It contains a clock `Rectangle` (with a clock face and a
-workspace face that slide/fade against each other) and a `Repeater` of
-`BubbleChip`s. It adds the chip list computation, the split geometry, and the
-hover/margin math.
+Root is `Item`. It contains a clock `Rectangle` (with a clock face, a
+workspace face and a prayer-countdown face that slide/fade against each other)
+and a `Repeater` of `BubbleChip`s. It adds the chip list computation, the split
+geometry, and the hover/margin math.
 
 ## 4. Properties
 
@@ -37,6 +37,8 @@ hover/margin math.
 | `pillRadius` | real | — | Yes | Corner radius of the bar. |
 | `showingWorkspace` | bool | — | Yes | Shows the workspace number face instead of the clock. |
 | `chipsShown` | bool | — | Yes | Whether the chips are visible/enabled. |
+| `alerting` | bool | — | Yes | Replaces the clock face with the prayer countdown while true. |
+| `alertText` | string | — | Yes | Countdown label shown on the alert face, e.g. `"Ashar 12:34"`. |
 | `notch` | bool | `false` | No | Notch mode: the island paints one background, so segments stay clear. |
 | `inset` | real | `0` | No | Inset keeping content clear of the notch's pinched corners. |
 | `chips` | var | derived | No (readonly) | Chip definitions, one per entry, ordered outwards from the clock. Each is `{ kind, label, side, icon, slot }`. |
@@ -56,8 +58,9 @@ hover/margin math.
 
 #### chipClicked(string kind, real centerX)
 Emitted when a chip is left-clicked. `kind` is the chip's kind
-(`"notif"`, `"tray"` or `"power"`); `centerX` is the chip centre in bar
-coordinates. The parent opens the matching popup and records the anchor.
+(`"prayer"`, `"notif"`, `"tray"` or `"power"`); `centerX` is the chip centre
+in bar coordinates. The parent opens the matching popup, or the prayer view for
+`"prayer"`, and records the anchor.
 
 #### chipRightClicked(string kind)
 Emitted when a chip is right-clicked. The parent toggles do-not-disturb for the
@@ -80,11 +83,14 @@ clock. `chip` is a `chips` entry. No side effects.
 ## 7. Inter-Component Interactions
 
 - Driven by `Island`: `uiScale`, `split`, `collapsedW`, `pillRadius`, `notch`,
-  `inset`, `showingWorkspace`, `chipsShown`.
+  `inset`, `showingWorkspace`, `chipsShown`, `alerting`, `alertText`.
 - Emits the chip signals listed above, which `Island` handles to open overlays,
   toggle do-not-disturb and drive the tooltip.
 - Reads `IslandConfig` for chip sides, icons, gap and hover metrics, and the
-  `Notifications` singleton for the muted chip label/icon.
+  `Notifications` singleton for the muted chip label/icon. The prayer alert
+  state arrives from the parent rather than being read here.
+- When `IslandConfig.prayerEnabled && IslandConfig.prayerChipEnabled`, the chip
+  list gains a leading `prayer` chip.
 - Each chip delegate is a `BubbleChip`, fed `uiScale`, `width`, `shown`,
   `notch`, `label`, `icon` and `x`, and whose signals are re-emitted.
 
@@ -101,6 +107,8 @@ CollapsedBar {
   pillRadius: 16 * root.uiScale
   showingWorkspace: root.showingWorkspace
   chipsShown: root.collapsedHovered
+  alerting: false
+  alertText: ""
   onChipClicked: (kind, centerX) => root.openChip(kind, centerX)
 }
 ```

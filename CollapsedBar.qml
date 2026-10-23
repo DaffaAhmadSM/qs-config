@@ -15,6 +15,9 @@ Item {
   required property real pillRadius
   required property bool showingWorkspace
   required property bool chipsShown
+  // Pre-adzan countdown face; replaces the clock while true.
+  required property bool alerting
+  required property string alertText
   // Notch mode: the island paints one bathtub background, so the clock/chips
   // stop painting their own. `inset` keeps them clear of the pinched corners.
   property bool notch: false
@@ -28,11 +31,14 @@ Item {
   // Chip definitions: one uniform chip per entry, ordered outwards from the
   // clock. `slot` is its 0-based position among same-side chips.
   readonly property var chips: {
-    const defs = [
+    const defs = []
+    if (IslandConfig.prayerEnabled && IslandConfig.prayerChipEnabled)
+      defs.push({ kind: "prayer", label: qsTr("Prayer"), side: IslandConfig.prayerBubbleSide, icon: IslandConfig.prayerChipIcon })
+    defs.push(
       { kind: "notif", label: qsTr("Notifications"), side: IslandConfig.notifBubbleSide, icon: IslandConfig.notifChipIcon },
       { kind: "tray", label: qsTr("Tray"), side: IslandConfig.trayBubbleSide, icon: IslandConfig.trayChipIcon },
       { kind: "power", label: qsTr("Power"), side: IslandConfig.powerBubbleSide, icon: IslandConfig.powerChipIcon }
-    ]
+    )
     let left = 0, right = 0
     return defs.map(c => ({
       kind: c.kind,
@@ -80,11 +86,11 @@ Item {
     Item {
       id: clockFace
       anchors.fill: parent
-      opacity: root.showingWorkspace ? 0 : 1
+      opacity: root.showingWorkspace || root.alerting ? 0 : 1
       Behavior on opacity { NumberAnimation { duration: IslandConfig.animationDuration } }
 
       transform: Translate {
-        y: root.showingWorkspace ? -clockFace.height : 0
+        y: root.showingWorkspace || root.alerting ? -clockFace.height : 0
         Behavior on y { NumberAnimation { duration: IslandConfig.animationDuration; easing.type: Easing.OutBack } }
       }
 
@@ -92,6 +98,27 @@ Item {
         anchors.centerIn: parent
         text: Time.time
         color: IslandConfig.foreground
+        font.bold: true
+        font.pixelSize: Math.round(IslandConfig.clockCollapsedSize * root.uiScale)
+      }
+    }
+
+    // Prayer countdown face; takes over the clock in the alert window.
+    Item {
+      id: alertFace
+      anchors.fill: parent
+      opacity: root.alerting && !root.showingWorkspace ? 1 : 0
+      Behavior on opacity { NumberAnimation { duration: IslandConfig.animationDuration } }
+
+      transform: Translate {
+        y: root.alerting && !root.showingWorkspace ? 0 : alertFace.height
+        Behavior on y { NumberAnimation { duration: IslandConfig.animationDuration; easing.type: Easing.OutBack } }
+      }
+
+      Text {
+        anchors.centerIn: parent
+        text: root.alertText
+        color: IslandConfig.darkForeground
         font.bold: true
         font.pixelSize: Math.round(IslandConfig.clockCollapsedSize * root.uiScale)
       }

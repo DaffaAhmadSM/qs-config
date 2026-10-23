@@ -19,6 +19,7 @@ entry links to the component's reference page. Base pixel values live in
 | [IslandConfig](IslandConfig.md) | Central configuration: sizes, spacing, colours, motion tokens and power actions. |
 | [Time](Time.md) | Current time and date strings from a `SystemClock`. |
 | [Notifications](Notifications.md) | Notification daemon, sidebar/toast models, grouping, dismissal and do-not-disturb. |
+| [Prayer](Prayer.md) | Cached Kemenag prayer times, next-prayer countdown and dismissal state. |
 
 ## Collapsed island
 
@@ -34,6 +35,7 @@ entry links to the component's reference page. Base pixel values live in
 | [ExpandedIsland](ExpandedIsland.md) | Expanded island: title, active view, side navigation. |
 | [ClockView](ClockView.md) | Expanded view: time and date. |
 | [MediaView](MediaView.md) | Expanded view: MPRIS media controls. |
+| [PrayerView](PrayerView.md) | Expanded view: today's prayer times, adzan countdown and dismiss button. |
 
 ## Popups and notifications
 

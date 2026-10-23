@@ -43,12 +43,18 @@ PanelWindow {
   // ---- View registry ----
   // `views` is the single source of truth for the expanded views; array order is
   // the navigation order.
-  readonly property var views: [
-    { name: "CLOCK", component: clockView },
-    { name: "MEDIA", component: mediaView }
-  ]
+  readonly property var views: {
+    const list = [
+      { name: "CLOCK", component: clockView },
+      { name: "MEDIA", component: mediaView }
+    ]
+    if (IslandConfig.prayerEnabled)
+      list.push({ name: "PRAYER", component: prayerView })
+    return list
+  }
   property int activeView: 0
   readonly property int mediaIndex: root.views.findIndex(v => v.name === "MEDIA")
+  readonly property int prayerIndex: root.views.findIndex(v => v.name === "PRAYER")
   readonly property string activeViewName: root.views[root.activeView]?.name ?? ""
   readonly property var activeViewComponent: root.views[root.activeView]?.component ?? null
 
@@ -57,6 +63,9 @@ PanelWindow {
   }
   readonly property Component mediaView: Component {
     MediaView { uiScale: root.uiScale; player: root.activePlayer }
+  }
+  readonly property Component prayerView: Component {
+    PrayerView { uiScale: root.uiScale }
   }
 
   // ---- MPRIS ----
@@ -135,6 +144,12 @@ PanelWindow {
       root.powerOpen = false
       root.notificationsOpen = false
       root.hoveredChipLabel = ""
+      // An active adzan countdown takes priority so its dismiss control is
+      // visible immediately; otherwise the media/clock rule applies.
+      if (IslandConfig.prayerEnabled && Prayer.alerting) {
+        root.activeView = root.prayerIndex
+        return
+      }
       if (IslandConfig.mediaAutoPriority && root.mediaPlaying)
         root.activeView = root.mediaIndex
       return
@@ -195,8 +210,16 @@ PanelWindow {
       inset: root.notch ? root.notchTop : 0
       showingWorkspace: root.showingWorkspace
       chipsShown: root.collapsedHovered
+      alerting: Prayer.alerting
+      alertText: Prayer.alertText
 
       onChipClicked: (kind, centerX) => {
+        if (kind === "prayer") {
+          if (root.prayerIndex >= 0)
+            root.activeView = root.prayerIndex
+          root.expanded = true
+          return
+        }
         root.chipAnchorX = centerX
         root.trayOpen = kind === "tray"
         root.powerOpen = kind === "power"

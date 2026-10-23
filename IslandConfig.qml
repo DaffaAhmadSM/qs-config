@@ -9,7 +9,7 @@ import Quickshell
 
 Singleton {
   // Sizes (px)
-  property int widthCollapsed:290
+  property int widthCollapsed:340
   property int widthExpanded: 400
   property int heightCollapsed: 32
   property int heightExpanded: 200 // minimum; expanded height auto-sizes to the view
@@ -51,7 +51,7 @@ Singleton {
   property int bubbleIconSize: 18
   property int bubbleRadius: 16
   property int bubbleSegmentGap: 6
-  property int bubbleHoverMargin: 8 // inset of the split content from the pill edges on hover
+  property int bubbleHoverMargin: 12 // inset of the split content from the pill edges on hover
   property int bubbleHoverPadding: 8 // hover tolerance around the bar (px)
   property int bubbleHoverLatch: 240 // ms to keep hover after the cursor leaves
 
@@ -140,6 +140,16 @@ Singleton {
   property int mediaControlSpacing: 16
   property int mediaSpacing: 6
   property bool mediaAutoPriority: true // jump to MEDIA when something starts playing
+
+  // Prayer / adzan widget
+  property bool prayerEnabled: true        // master switch: chip, view and countdown
+  property bool prayerChipEnabled: true    // collapsed-bar chip only
+  property string prayerBubbleSide: "right"
+  property string prayerChipIcon: "assets/prayer.svg"
+  property int prayerAlertMinutes: 15
+  property int prayerRowSize: 12
+  property int prayerRowSpacing: 6
+  property int prayerCountdownSize: 14
 
   // Motion (ms)
   property int animationDuration: 240

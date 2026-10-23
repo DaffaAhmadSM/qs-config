@@ -191,6 +191,19 @@ Restart, and Shut down, all with `confirm: true`.
 | `mediaSpacing` | int | 6 | No | Vertical spacing in the media view. |
 | `mediaAutoPriority` | bool | true | No | Jumps to the media view when something starts playing. |
 
+### Prayer / adzan widget
+
+| Property | Type | Default | Required | Description |
+|----------|------|---------|----------|-------------|
+| `prayerEnabled` | bool | true | No | Master switch: collapsed chip, `PRAYER` view, countdown and the data process. |
+| `prayerChipEnabled` | bool | true | No | Shows the prayer chip in the collapsed bar. |
+| `prayerBubbleSide` | string | `"left"` | No | Side the prayer chip sits on. Values: `"left"`, `"right"`. |
+| `prayerChipIcon` | string | `"assets/prayer.svg"` | No | Icon path for the prayer chip. |
+| `prayerAlertMinutes` | int | 15 | No | Minutes before a prayer when the countdown replaces the clock. |
+| `prayerRowSize` | int | 12 | No | Font size of a prayer row. |
+| `prayerRowSpacing` | int | 6 | No | Vertical spacing in the prayer view. |
+| `prayerCountdownSize` | int | 14 | No | Font size of the expanded countdown label. |
+
 ### Motion
 
 | Property | Type | Default | Required | Description |

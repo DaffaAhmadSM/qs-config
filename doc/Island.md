@@ -50,9 +50,10 @@ or `expandedComponent` (`ExpandedIsland`).
 | `notificationsOpen` | bool | `false` | No | Whether the notification sidebar is open. |
 | `showingWorkspace` | bool | `false` | No | Briefly true to swap the collapsed clock for the workspace number. |
 | `lastWorkspace` | var | `null` | No | Last seen focused workspace, used to detect changes. |
-| `views` | var | `[CLOCK, MEDIA]` | No (readonly) | Registry of expanded views; array order is navigation order. Each entry is `{ name: string, component: Component }`. |
+| `views` | var | `[CLOCK, MEDIA]`, plus `PRAYER` when `prayerEnabled` | No (readonly) | Registry of expanded views; array order is navigation order. Each entry is `{ name: string, component: Component }`. |
 | `activeView` | int | `0` | No | Index into `views` of the active view. |
 | `mediaIndex` | int | derived | No (readonly) | Index of the entry named `"MEDIA"`, or `-1`. |
+| `prayerIndex` | int | derived | No (readonly) | Index of the entry named `"PRAYER"`, or `-1` when the widget is disabled. |
 | `activeViewName` | string | derived | No (readonly) | Name of the active view (empty if none). |
 | `activeViewComponent` | `Component` | derived | No (readonly) | Component of the active view (null if none). |
 | `collapsedW` | real | derived | No (readonly) | Scaled collapsed width. |
@@ -76,6 +77,7 @@ or `expandedComponent` (`ExpandedIsland`).
 |------|------|-------------|
 | `clockView` | `Component` | Wraps `ClockView` with `uiScale`. |
 | `mediaView` | `Component` | Wraps `MediaView` with `uiScale` and the active MPRIS player. |
+| `prayerView` | `Component` | Wraps `PrayerView` with `uiScale`; only registered when `prayerEnabled`. |
 | `collapsedComponent` | `Component` | The collapsed content node (`CollapsedBar`), fed hover/split/notch state and emitting chip events. |
 | `expandedComponent` | `Component` | The expanded content node (`ExpandedIsland`), fed the active view and navigation signals. |
 
@@ -83,7 +85,8 @@ or `expandedComponent` (`ExpandedIsland`).
 
 None declared. The instance is wired to child signals:
 
-- `CollapsedBar.onChipClicked(kind, centerX)` sets the matching overlay flag.
+- `CollapsedBar.onChipClicked(kind, centerX)` sets the matching overlay flag;
+  the `prayer` kind opens the expanded island on the prayer view instead.
 - `CollapsedBar.onChipRightClicked(kind)` toggles do-not-disturb for the
   notification chip.
 - `CollapsedBar.onChipHovered/onChipUnhovered` drive the shared tooltip.
@@ -102,7 +105,7 @@ Moves `activeView` to the previous entry in `views`, wrapping around.
 
 - `shell.qml` sets `monitor` and `uiScale`.
 - Feeds `CollapsedBar` (`uiScale`, `split`, `collapsedW`, `pillRadius`,
-  `notch`, `inset`, `showingWorkspace`, `chipsShown`).
+  `notch`, `inset`, `showingWorkspace`, `chipsShown`, `alerting`, `alertText`).
 - Feeds `ExpandedIsland` (`uiScale`, `contentWidth`, `headerHeight`,
   `viewName`, `viewComponent`) and receives its `viewHeight`, `next`, `prev`.
 - Hosts `TrayPopup` and `PowerPopup`, passing `bar` (the `pill`), `anchorCenterX`
@@ -112,8 +115,9 @@ Moves `activeView` to the previous entry in `views`, wrapping around.
 - Reads `IslandConfig` metrics and the `Notifications` singleton (chip
   right-click calls `Notifications.toggleDnd()`).
 - `onExpandedChanged` resets the other overlays and selects the media view when
-  `IslandConfig.mediaAutoPriority` is on and something is playing; a `Timer`
-  clears `morphing` after `IslandConfig.animationDuration`.
+  `IslandConfig.mediaAutoPriority` is on and something is playing. An active,
+  non-dismissed `Prayer.alerting` takes priority and selects the prayer view
+  instead; a `Timer` clears `morphing` after `IslandConfig.animationDuration`.
 - `Hyprland` workspace changes drive the brief workspace-number swap.
 
 ## 8. Usage Example
