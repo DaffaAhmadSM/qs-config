@@ -9,18 +9,22 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Controls.Basic
+import Quickshell
+import Quickshell.Wayland
 import Quickshell.Networking
 import Quickshell.Bluetooth
 import Quickshell.Services.Pipewire
 
-Item {
+PanelWindow {
   id: root
 
+  required property ShellScreen monitor
+  required property bool monitorFocused
   required property real uiScale
   required property bool open
   required property var player // MprisPlayer or null
 
-  signal closed()
+  signal closeRequested()
 
   readonly property real widthPx: Math.round(IslandConfig.notifSidebarWidth * root.uiScale)
   readonly property real pad: Math.round(IslandConfig.notifSidebarPadding * root.uiScale)
@@ -80,10 +84,29 @@ Item {
     }
   }
 
-  // Suppresses the slide animation on the first real geometry pass, so the
-  // panel doesn't sweep across the screen when the window is first sized.
-  property bool ready: false
-  onWidthChanged: if (!root.ready && width > 0) Qt.callLater(() => root.ready = true)
+  screen: root.monitor
+  visible: root.monitorFocused && (root.open || closeTimer.running)
+  color: "transparent"
+  exclusionMode: ExclusionMode.Ignore
+  focusable: root.open
+  WlrLayershell.namespace: IslandConfig.notifLayerNamespace
+  WlrLayershell.layer: WlrLayer.Overlay
+
+  anchors {
+    top: true
+    bottom: true
+    right: true
+  }
+  implicitWidth: root.widthPx
+
+  Shortcut {
+    sequence: "Escape"
+    enabled: root.open
+    onActivated: root.closeRequested()
+  }
+
+  // Deferred open state so the panel slides in after the PanelWindow maps.
+  property bool slideOpen: false
 
   Rectangle {
     id: panel
@@ -91,9 +114,8 @@ Item {
     anchors.top: parent.top
     anchors.bottom: parent.bottom
     width: root.widthPx
-    x: root.open ? root.width - width : root.width
+    x: root.slideOpen ? 0 : root.widthPx
     Behavior on x {
-      enabled: root.ready
       NumberAnimation {
         duration: IslandConfig.motionDuration
         easing.type: Easing.BezierSpline
@@ -121,12 +143,20 @@ Item {
     }
   }
 
-  // Keep the body alive while it slides out.
-  onOpenChanged: if (!root.open) closeTimer.restart()
+  // Keep the body and window alive while it slides out.
+  onOpenChanged: {
+    if (root.open) {
+      closeTimer.stop()
+      Qt.callLater(() => { if (root.open) root.slideOpen = true })
+    } else {
+      root.slideOpen = false
+      closeTimer.restart()
+    }
+  }
 
   Timer {
     id: closeTimer
-    interval: IslandConfig.animationDuration
+    interval: IslandConfig.motionDuration + 50
   }
 
   Component {

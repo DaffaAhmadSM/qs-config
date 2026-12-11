@@ -94,6 +94,7 @@ Singleton {
   property real navSeparatorOpacity: 0.2
 
   // Notifications
+  property string notifLayerNamespace: "quickshell-notifications"
   property int notifSidebarWidth: 340
   property int notifSidebarPadding: 12
   property int notifSidebarRadius: 20

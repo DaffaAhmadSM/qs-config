@@ -270,14 +270,14 @@ PanelWindow {
   }
 
   // Grab the keyboard only while open, so Escape/arrows work.
-  focusable: root.overlaysOpen
+  // NotificationSidebar owns its own keyboard focus so inline replies work.
+  focusable: root.expanded || root.chipPopupOpen
 
-  // Collapsed: only the pill and the live toast stack are clickable; an open
-  // overlay uses the full-screen dismiss catcher.
+  // Collapsed: only the pill is clickable; an open overlay uses the
+  // full-screen dismiss catcher.
   mask: root.overlaysOpen ? dismissRegion : collapsedRegion
   Region { id: collapsedRegion
     Region { item: barHitbox }
-    Region { item: notifToasts.area }
   }
   Region { id: dismissRegion; item: dismissCatcher }
 
@@ -466,16 +466,18 @@ PanelWindow {
 
   NotificationToasts {
     id: notifToasts
-    anchors.fill: parent
+    monitor: root.monitor
+    monitorFocused: root.focused
     uiScale: root.uiScale
     hidden: root.notificationsOpen
   }
 
   NotificationSidebar {
-    anchors.fill: parent
+    monitor: root.monitor
+    monitorFocused: root.focused
     uiScale: root.uiScale
     open: root.notificationsOpen
     player: root.activePlayer
-    onClosed: root.notificationsOpen = false
+    onCloseRequested: root.notificationsOpen = false
   }
 }
