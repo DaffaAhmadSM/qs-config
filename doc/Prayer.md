@@ -19,12 +19,15 @@ parses it and never talks to the network itself.
 - Imports `QtQuick`, `Quickshell` (for `Singleton`, `SystemClock`,
   `PersistentProperties`) and `Quickshell.Io` (for `Process`,
   `StdioCollector`).
-- Runs `/usr/bin/python3` with `Quickshell.shellPath("prayer.py")`. The script
-  uses only the Python standard library and stores its cache at
-  `$XDG_CACHE_HOME/quickshell/prayer.db` (usually
-  `~/.cache/quickshell/prayer.db`). The cache records which API keys produced
-  it and is wiped when those keys change, so a different location never reuses
-  stale times.
+- Runs `/usr/bin/python3` with `Quickshell.shellPath("prayer.py")`, passing
+  `--prov` (`IslandConfig.prayerProvince`) and `--kabko`
+  (`IslandConfig.prayerKabko`). The script uses only the Python standard
+  library to query the Kemenag SIHAT endpoints (`/api/sihat/provinsi`,
+  `/api/sihat/kabko`, `/api/sihat/jadwal`) when a sync is needed and stores its
+  cache at `$XDG_CACHE_HOME/quickshell/prayer.db` (usually
+  `~/.cache/quickshell/prayer.db`). The cache records which province and
+  kabupaten/kota names produced it and is wiped immediately when those names
+  change, so a different location never reuses stale times.
 - Read by `CollapsedBar.qml` (countdown face, prayer chip),
   `PrayerView.qml` (rows and dismiss button) and `Island.qml` (view registry,
   auto-select on expand). `IslandConfig` gates it with `prayerEnabled`.
@@ -47,12 +50,15 @@ change, not continuously.
 | Property | Type | Default | Required | Description |
 |----------|------|---------|----------|-------------|
 | `enabled` | bool | `IslandConfig.prayerEnabled` | No (readonly) | Master switch; when false the process does not run and no alert is raised. |
+| `province` | string | `IslandConfig.prayerProvince` | No (readonly) | Configured province name passed to `prayer.py --prov`. |
+| `kabko` | string | `IslandConfig.prayerKabko` | No (readonly) | Configured kabupaten/kota name passed to `prayer.py --kabko`. |
 | `prayerNames` | var | `["Subuh","Dzuhur","Ashar","Maghrib","Isya"]` | No (readonly) | The five prayers that participate in the countdown, in order. |
 | `location` | string | `""` | No | `kabko, prov` from the last successful API response. |
 | `date` | string | `""` | No | Date (`YYYY-MM-DD`) the loaded row belongs to. |
 | `times` | var | `[]` | No | Today's visible rows as `{ name, time }`, Imsak first then the five prayers. `time` is `HH:MM`. |
 | `tomorrowSubuh` | string | `""` | No | Tomorrow's Subuh time, used for the countdown after Isya. |
 | `loading` | bool | `false` | No | True while `prayer.py` is running. |
+| `pendingRefresh` | bool | `false` | No | Queues a follow-up `refresh()` when location config changes while a run is already in flight. |
 | `error` | string | `""` | No | Fatal problem (no usable cached row). Retries every 15 minutes while set. |
 | `warning` | string | `""` | No | Non-fatal sync problem, e.g. next month's API call failed while today's row came from cache. |
 | `dateKey` | string | derived | No (readonly) | Current local date as `YYYY-MM-DD`. Changing it triggers a refresh. |
@@ -81,6 +87,11 @@ widgets through bindings.
 Starts `prayer.py` if the widget is enabled and no run is already in flight.
 Called on completion, on date change, and by the retry timer. No-op otherwise.
 
+#### reloadForLocation() : void
+Clears loaded schedule state (`location`, `date`, `times`, `tomorrowSubuh`,
+`error`, `warning`) when `province` or `kabko` changes, then triggers
+`refresh()` (or sets `pendingRefresh` if a sync is already running).
+
 #### dismiss() : void
 Stores the current `alertKey` as dismissed. The countdown hides until the next
 prayer's alert key differs.
@@ -107,7 +118,8 @@ Formats whole seconds as zero-padded `mm:ss`.
 ## 7. Inter-Component Interactions
 
 - `IslandConfig.prayerEnabled` gates the process, the chip, the expanded view
-  and the countdown. `prayerAlertMinutes` sets the window length.
+  and the countdown. `prayerProvince` and `prayerKabko` set the target
+  location; `prayerAlertMinutes` sets the window length.
 - `CollapsedBar` binds its countdown face to `alerting`/`alertText` and adds a
   prayer chip when the feature and chip flags are on.
 - `Island` appends the `PRAYER` view when enabled, opens it from the prayer

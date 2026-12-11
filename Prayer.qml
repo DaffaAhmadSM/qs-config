@@ -18,6 +18,8 @@ Singleton {
   }
 
   readonly property bool enabled: IslandConfig.prayerEnabled
+  readonly property string province: IslandConfig.prayerProvince
+  readonly property string kabko: IslandConfig.prayerKabko
 
   // "YYYY-MM-DD:Name" of the alert the user dismissed.
   PersistentProperties {
@@ -34,6 +36,7 @@ Singleton {
   property var times: []
   property string tomorrowSubuh: ""
   property bool loading: false
+  property bool pendingRefresh: false
   property string error: ""
   property string warning: ""
 
@@ -56,7 +59,12 @@ Singleton {
   Process {
     id: process
     running: false
-    command: ["/usr/bin/python3", Quickshell.shellPath("prayer.py")]
+    command: [
+      "/usr/bin/python3",
+      Quickshell.shellPath("prayer.py"),
+      "--prov", root.province,
+      "--kabko", root.kabko
+    ]
 
     stdout: StdioCollector {
       onStreamFinished: root.apply(text)
@@ -66,6 +74,10 @@ Singleton {
       root.loading = false
       if (exitCode !== 0 && root.error === "")
         root.error = qsTr("prayer.py exited with code %1").arg(exitCode)
+      if (root.pendingRefresh) {
+        root.pendingRefresh = false
+        Qt.callLater(root.refresh)
+      }
     }
   }
 
@@ -82,6 +94,24 @@ Singleton {
       return
     root.loading = true
     process.running = true
+  }
+
+  function reloadForLocation(): void {
+    if (root.date !== "" || root.times.length > 0 || root.location !== "") {
+      root.location = ""
+      root.date = ""
+      root.times = []
+      root.tomorrowSubuh = ""
+      root.error = ""
+      root.warning = ""
+    }
+    if (!root.enabled)
+      return
+    if (root.loading || process.running) {
+      root.pendingRefresh = true
+      return
+    }
+    root.refresh()
   }
 
   function dismiss(): void {
@@ -161,11 +191,16 @@ Singleton {
   }
 
   onEnabledChanged: {
-    if (root.enabled)
+    if (root.enabled) {
       root.refresh()
-    else
+    } else {
+      root.pendingRefresh = false
       process.running = false
+    }
   }
+
+  onProvinceChanged: root.reloadForLocation()
+  onKabkoChanged: root.reloadForLocation()
 
   Component.onCompleted: root.refresh()
 }

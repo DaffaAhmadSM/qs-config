@@ -147,6 +147,8 @@ Singleton {
   property bool prayerChipEnabled: true    // collapsed-bar chip only
   property string prayerBubbleSide: "right"
   property string prayerChipIcon: "assets/prayer.svg"
+  property string prayerProvince: "D.I. YOGYAKARTA"
+  property string prayerKabko: "KAB. SLEMAN"
   property int prayerAlertMinutes: 15
   property int prayerRowSize: 12
   property int prayerRowSpacing: 6

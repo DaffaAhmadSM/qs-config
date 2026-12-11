@@ -199,6 +199,8 @@ Restart, and Shut down, all with `confirm: true`.
 | `prayerChipEnabled` | bool | true | No | Shows the prayer chip in the collapsed bar. |
 | `prayerBubbleSide` | string | `"left"` | No | Side the prayer chip sits on. Values: `"left"`, `"right"`. |
 | `prayerChipIcon` | string | `"assets/prayer.svg"` | No | Icon path for the prayer chip. |
+| `prayerProvince` | string | `"D.I. YOGYAKARTA"` | No | Province name matched against Kemenag SIHAT `/api/sihat/provinsi`. |
+| `prayerKabko` | string | `"KAB. SLEMAN"` | No | Kabupaten/kota name matched against Kemenag SIHAT `/api/sihat/kabko`. |
 | `prayerAlertMinutes` | int | 15 | No | Minutes before a prayer when the countdown replaces the clock. |
 | `prayerRowSize` | int | 12 | No | Font size of a prayer row. |
 | `prayerRowSpacing` | int | 6 | No | Vertical spacing in the prayer view. |
