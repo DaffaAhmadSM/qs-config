@@ -6,8 +6,9 @@ redesign brief.
 
 The shell is a Quickshell dynamic island for the Hyprland Wayland compositor.
 One island exists per monitor, shown on the focused monitor, plus a top-left
-workspace notch and a notification overlay. All visuals derive from
-`IslandConfig.qml`; no component hardcodes its own colours or sizes.
+workspace notch, a top-right system monitor notch, and a notification overlay.
+All visuals derive from `IslandConfig.qml`; no component hardcodes its own
+colours or sizes.
 
 ## 1. Identity
 
@@ -137,6 +138,14 @@ Top-left panel, one per monitor, dropped by a `wsHoverHeight 24` hover band.
 Slots are 1–10. The active slot carries a sliding `accent` highlight. Empty and
 off-monitor slots remain clickable.
 
+### System monitor notch
+
+Top-right panel, one per monitor, mirroring the workspace notch (`sysHoverHeight
+24`, `sysNotchTopRadius / sysNotchBottomRadius 19 / 19`, `sysPaddingY /
+sysPaddingX 6 / 30`, `sysItemHeight 20`, `sysIconSize 14`, `sysFontSize 12`).
+Displays CPU %, binary RAM (GiB/MiB), and internet RX/TX rates (bytes/sec) in
+fixed-width slots, and launches `sysMonitorCmd` on click.
+
 ### Notification sidebar
 
 | Token | Value |
@@ -194,6 +203,7 @@ singleton; the token names encode the role.
 | Media control | `mediaControlSize` | 16 |
 | Power label | `powerLabelSize` | 12 |
 | Workspace number | `wsFontSize` | 12 |
+| System monitor | `sysFontSize` | 12 |
 
 Hierarchy is expressed through size, weight and opacity: titles are bold, labels
 muted, metadata 0.5–0.7 opacity. Long body text wraps and is clamped to
@@ -234,6 +244,7 @@ Rules:
 | `ClockView` | Time and date | static |
 | `MediaView` | MPRIS art/title/artist/controls | available/disabled controls |
 | `Workspaces` | Top-left workspace notch | hidden, shown, active slot |
+| `SystemMonitor` | Top-right system stats notch | hidden, shown, hover, pressed |
 | `TrayPopup` | System-tray icon column | open/closed, item hover |
 | `PowerPopup` | Session actions | list, inline confirm |
 | `NotificationCard` | One notification | hover, pressed, collapsed |
@@ -255,6 +266,8 @@ feedback; text dims rather than changing colour.
   the notification chip toggles do-not-disturb.
 - **Workspaces:** reach the top-left band to drop the panel; click a slot to
   focus its workspace (creating it on this monitor if absent).
+- **System monitor:** reach the top-right band to drop the panel (when
+  `sysAlwaysShow` is off); click the notch to launch `sysMonitorCmd`.
 - **Notifications:** click a card to fire its default action; right-click a
   card to dismiss it; the body and action buttons are explicit; toasts pause
   expiry while hovered.

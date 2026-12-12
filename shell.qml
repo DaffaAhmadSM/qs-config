@@ -51,4 +51,15 @@ ShellRoot {
       uiScale: modelData ? modelData.height / 1080 : 1
     }
   }
+
+  // System monitor notch: one per monitor, top-right corner.
+  Variants {
+    model: Quickshell.screens
+
+    SystemMonitor {
+      required property var modelData
+      monitor: modelData
+      uiScale: modelData ? modelData.height / 1080 : 1
+    }
+  }
 }

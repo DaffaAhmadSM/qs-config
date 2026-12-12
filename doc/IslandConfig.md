@@ -235,6 +235,24 @@ Restart, and Shut down, all with `confirm: true`.
 | `wsFontSize` | int | 12 | No | Workspace number font size. |
 | `wsRadius` | int | 8 | No | Corner radius of the active-slot highlight. |
 
+### System monitor widget
+
+| Property | Type | Default | Required | Description |
+|----------|------|---------|----------|-------------|
+| `sysEnabled` | bool | true | No | Master switch for polling and the top-right notch. |
+| `sysAlwaysShow` | bool | true | No | Keeps the system monitor notch open without hovering. |
+| `sysHoverHeight` | int | 24 | No | Height of the top-right hover band that drops the panel. |
+| `sysNotchTopRadius` | int | 19 | No | Concave fillet where the notch pinches off the top edge. |
+| `sysNotchBottomRadius` | int | 19 | No | Convex rounding of the notch's bottom corners. |
+| `sysPaddingY` | int | 6 | No | Vertical padding above/below the metric row. |
+| `sysPaddingX` | int | 30 | No | Horizontal breathing room around the metric row. |
+| `sysItemHeight` | int | 20 | No | Content row height (keeps total height 32 px with `sysPaddingY`). |
+| `sysIconSize` | int | 14 | No | Size of the CPU and RAM SVG icons. |
+| `sysFontSize` | int | 12 | No | Font size for CPU, RAM, and network rate values. |
+| `sysPollInterval` | int | 1000 | No | Milliseconds between `/proc` reads. |
+| `sysNetInterface` | string | `""` | No | Optional interface name override; empty auto-selects physical NICs. |
+| `sysMonitorCmd` | var | `["ghostty", "-e", "btop"]` | No | Detached command launched when clicking the notch. |
+
 ### Colours
 
 The palette follows the Kanagawa scheme.

@@ -11,7 +11,8 @@ For every screen it creates:
 - a thin top exclusion strip that reserves space so windows do not overlap the
   bar,
 - one `Island` (the dynamic island),
-- one `Workspaces` panel (the top-left workspace notch).
+- one `Workspaces` panel (the top-left workspace notch),
+- one `SystemMonitor` panel (the top-right CPU/RAM/network notch).
 
 A developer editing this file is configuring which top-level surfaces exist and
 how they are distributed across monitors.
@@ -20,8 +21,8 @@ how they are distributed across monitors.
 
 - Root type is `ShellRoot` from `Quickshell`.
 - Imports `Quickshell` only.
-- Instantiates `Island` and `Workspaces` (sibling QML files) and plain
-  `PanelWindow`s for the exclusion strip.
+- Instantiates `Island`, `Workspaces`, and `SystemMonitor` (sibling QML files)
+  and plain `PanelWindow`s for the exclusion strip.
 - Every surface is created through `Variants { model: Quickshell.screens }` so
   one instance exists per monitor; `modelData` is the `ShellScreen`, and
   `uiScale` is computed as `height / 1080`.
@@ -51,8 +52,8 @@ None.
 
 ## 7. Inter-Component Interactions
 
-- Drives `Island.monitor` and `Island.uiScale`, and
-  `Workspaces.monitor`/`Workspaces.uiScale`, from each screen's
+- Drives `Island.monitor`/`Island.uiScale`, `Workspaces.monitor`/`Workspaces.uiScale`,
+  and `SystemMonitor.monitor`/`SystemMonitor.uiScale` from each screen's
   `ShellScreen` data.
 - The exclusion strip reserves `32 * s` pixels (where `s` is the screen's
   `height / 1080` scale) at the top of every monitor.

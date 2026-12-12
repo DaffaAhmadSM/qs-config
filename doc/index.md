@@ -11,6 +11,7 @@ entry links to the component's reference page. Base pixel values live in
 | [shell](shell.md) | Application entry point; declares the per-screen top exclusion strip, island and workspace panel. |
 | [Island](Island.md) | The dynamic island window: collapsed/expanded state machine, overlays, view registry. |
 | [Workspaces](Workspaces.md) | Top-left workspace-switcher notch, one per monitor. |
+| [SystemMonitor](SystemMonitor.md) | Top-right CPU, RAM, and network traffic notch, one per monitor. |
 
 ## Singletons
 
@@ -20,6 +21,7 @@ entry links to the component's reference page. Base pixel values live in
 | [Time](Time.md) | Current time and date strings from a `SystemClock`. |
 | [Notifications](Notifications.md) | Notification daemon, sidebar/toast models, grouping, dismissal and do-not-disturb. |
 | [Prayer](Prayer.md) | Cached Kemenag prayer times, next-prayer countdown and dismissal state. |
+| [SystemStats](SystemStats.md) | Shared `/proc` poller for CPU %, RAM GiB, and RX/TX byte rates. |
 
 ## Collapsed island
 

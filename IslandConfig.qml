@@ -183,6 +183,21 @@ Singleton {
   property int wsFontSize: 12
   property int wsRadius: 8
 
+  // System monitor widget (top-right bathtub notch, one per monitor)
+  property bool sysEnabled: true
+  property bool sysAlwaysShow: true // keep the panel open without hovering
+  property int sysHoverHeight: 24   // top-right hover band that drops the panel
+  property int sysNotchTopRadius: 19
+  property int sysNotchBottomRadius: 19
+  property int sysPaddingY: 6
+  property int sysPaddingX: 30
+  property int sysItemHeight: 20
+  property int sysIconSize: 14
+  property int sysFontSize: 12
+  property int sysPollInterval: 1000 // ms between /proc reads
+  property string sysNetInterface: "" // empty = auto physical NICs (excludes tunnels/virtuals)
+  property var sysMonitorCmd: ["ghostty", "-e", "btop"]
+
   // Colours
   property color background: "#1F1F28"
   property color darkBackground: "#16161D"
