@@ -255,8 +255,9 @@ feedback; text dims rather than changing colour.
   the notification chip toggles do-not-disturb.
 - **Workspaces:** reach the top-left band to drop the panel; click a slot to
   focus its workspace (creating it on this monitor if absent).
-- **Notifications:** click a card to fire its default action; the body and
-  action buttons are explicit; toasts pause expiry while hovered.
+- **Notifications:** click a card to fire its default action; right-click a
+  card to dismiss it; the body and action buttons are explicit; toasts pause
+  expiry while hovered.
 - **Groups:** click a collapsed pile to expand; use the header to collapse or
   clear the group.
 - **Reduced motion:** all movement becomes instant; nothing relies on animation

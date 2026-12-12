@@ -98,9 +98,11 @@ Linear scan of `display` returning the first row whose `nid` matches, or `-1`.
 
 #### reconcile() : void
 Rebuilds `display` incrementally: removes card rows whose notification is gone,
-inserts rows for new notifications at the start of their group (newest first),
-then calls `refreshGroups()`, updates `count`, and restarts `pruneTimer`.
-Marked as O(notifications × display rows); sufficient for a few hundred.
+drops gone keys from `toasts` so invoked or cleared notifications don't leave
+empty toast cards behind, inserts rows for new notifications at the start of
+their group (newest first), then calls `refreshGroups()`, updates `count`, and
+restarts `pruneTimer`. Marked as O(notifications × display rows); sufficient for
+a few hundred.
 
 #### prune() : void
 Drops `nidToKey`/`objectMap` entries for notifications that are gone and have no
@@ -158,8 +160,8 @@ Dismisses every tracked notification and empties `toasts`.
   `objectFor(key)` and `dropKey(key)`.
 - `CollapsedBar` reads `doNotDisturb` to pick the chip label/icon.
 - `Island` calls `toggleDnd()` on notification-chip right-click.
-- `pruneTimer` uses `IslandConfig.animationDuration + 50`; `staggerTimer` uses
-  `IslandConfig.notifAnimStagger`.
+- `pruneTimer` uses `Math.max(IslandConfig.motionDuration, IslandConfig.animationDuration) + 100`;
+  `staggerTimer` uses `IslandConfig.notifAnimStagger`.
 
 ## 8. Usage Example
 

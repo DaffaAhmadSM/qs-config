@@ -116,8 +116,14 @@ Singleton {
   function reconcile(): void {
     const live = root.server.trackedNotifications.values
     const liveNids = ({})
-    for (let i = 0; i < live.length; i++)
-      liveNids[root.nidOf(live[i])] = true
+    const liveKeys = ({})
+    for (let i = 0; i < live.length; i++) {
+      const nid = root.nidOf(live[i])
+      liveNids[nid] = true
+      const key = root.nidToKey[nid]
+      if (key !== undefined)
+        liveKeys[key] = true
+    }
 
     // Drop card rows whose notification is gone; header rows are synced by
     // refreshGroups.
@@ -125,6 +131,13 @@ Singleton {
       const row = displayModel.get(i)
       if (!row.header && !liveNids[row.nid])
         displayModel.remove(i)
+    }
+
+    // Drop toasts whose notification is gone (action invoke, sidebar clear,
+    // or remote close) so no empty card box stays mounted.
+    for (let i = toastModel.count - 1; i >= 0; i--) {
+      if (!liveKeys[toastModel.get(i).key])
+        toastModel.remove(i)
     }
 
     // Insert rows for new notifications at the start of their group (newest
@@ -185,7 +198,7 @@ Singleton {
 
   Timer {
     id: pruneTimer
-    interval: IslandConfig.animationDuration + 50
+    interval: Math.max(IslandConfig.motionDuration, IslandConfig.animationDuration) + 100
     onTriggered: root.prune()
   }
 

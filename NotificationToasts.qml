@@ -23,10 +23,15 @@ PanelWindow {
   property bool hidden: false
 
   readonly property real widthPx: Math.round(IslandConfig.notifToastWidth * root.uiScale)
+  readonly property bool active: root.monitorFocused && Notifications.toasts.count > 0 && !root.hidden
+  // Imperatively controlled (never bound to `active`) so the layer surface
+  // stays mapped while toasts animate out and a blank frame commits.
+  property bool keepMapped: false
+  property bool blanked: false
+  property real lastHeight: 1
 
   screen: root.monitor
-  visible: root.monitorFocused && content.opacity > 0
-    && (Notifications.toasts.count > 0 || closeTimer.running)
+  visible: root.keepMapped
   color: "transparent"
   exclusionMode: ExclusionMode.Ignore
   focusable: false
@@ -40,27 +45,61 @@ PanelWindow {
   margins.top: Math.round(IslandConfig.notifToastTopMargin * root.uiScale)
   margins.right: Math.round(IslandConfig.notifToastRightMargin * root.uiScale)
   implicitWidth: root.widthPx
-  implicitHeight: Math.max(Math.ceil(list.contentHeight), 1)
+  implicitHeight: Math.max(
+    Math.ceil(list.contentHeight > 0
+      ? list.contentHeight
+      : ((blankTimer.running || unmapTimer.running) ? root.lastHeight : 0)),
+    1
+  )
 
-  // Keep the window mapped until the last toast's slide-out transition finishes.
-  Timer {
-    id: closeTimer
-    interval: IslandConfig.motionDuration + 50
+  Component.onCompleted: {
+    if (root.active)
+      root.keepMapped = true
   }
 
-  Connections {
-    target: Notifications.toasts
-    function onCountChanged(): void {
-      if (Notifications.toasts.count === 0)
-        closeTimer.restart()
-      else
-        closeTimer.stop()
+  onActiveChanged: {
+    if (root.active) {
+      blankTimer.stop()
+      unmapTimer.stop()
+      root.blanked = false
+      root.keepMapped = true
+    } else if (root.keepMapped) {
+      if (!root.monitorFocused) {
+        blankTimer.stop()
+        root.blanked = true
+        unmapTimer.restart()
+      } else {
+        blankTimer.restart()
+      }
+    }
+  }
+
+  // Wait for the QML slide/fade to finish, then blank the surface so Qt
+  // commits a 100% transparent buffer before unmapping.
+  Timer {
+    id: blankTimer
+    interval: Math.max(IslandConfig.motionDuration, IslandConfig.animationDuration) + 20
+    onTriggered: {
+      root.blanked = true
+      unmapTimer.restart()
+    }
+  }
+
+  // Hold briefly after blanking so the transparent frame commits before
+  // Wayland unmaps the layer surface (prevents compositor close-fade leaks).
+  Timer {
+    id: unmapTimer
+    interval: 60
+    onTriggered: {
+      root.keepMapped = false
+      root.lastHeight = 1
     }
   }
 
   Item {
     id: content
     anchors.fill: parent
+    visible: !root.blanked
     opacity: root.hidden ? 0 : 1
     Behavior on opacity {
       NumberAnimation {
@@ -80,6 +119,7 @@ PanelWindow {
       model: Notifications.toasts
       interactive: false
       boundsBehavior: Flickable.StopAtBounds
+      onContentHeightChanged: if (contentHeight > 0) root.lastHeight = contentHeight
 
       add: Transition {
         NumberAnimation {
@@ -94,6 +134,12 @@ PanelWindow {
         NumberAnimation {
           property: "x"; to: list.width
           duration: IslandConfig.motionDuration
+          easing.type: Easing.BezierSpline
+          easing.bezierCurve: IslandConfig.easeOut
+        }
+        NumberAnimation {
+          property: "opacity"; to: 0
+          duration: IslandConfig.animationDuration
           easing.type: Easing.BezierSpline
           easing.bezierCurve: IslandConfig.easeOut
         }

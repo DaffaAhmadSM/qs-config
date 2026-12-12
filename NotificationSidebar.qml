@@ -85,7 +85,7 @@ PanelWindow {
   }
 
   screen: root.monitor
-  visible: root.monitorFocused && (root.open || closeTimer.running)
+  visible: root.keepMapped
   color: "transparent"
   exclusionMode: ExclusionMode.Ignore
   focusable: root.open
@@ -107,10 +107,14 @@ PanelWindow {
 
   // Deferred open state so the panel slides in after the PanelWindow maps.
   property bool slideOpen: false
+  readonly property bool active: root.open && root.monitorFocused
+  property bool keepMapped: false
+  property bool blanked: false
 
   Rectangle {
     id: panel
 
+    visible: !root.blanked
     anchors.top: parent.top
     anchors.bottom: parent.bottom
     width: root.widthPx
@@ -138,25 +142,52 @@ PanelWindow {
 
     Loader {
       anchors.fill: parent
-      active: root.open || closeTimer.running
+      active: root.keepMapped && !root.blanked
       sourceComponent: sidebarBody
     }
   }
 
-  // Keep the body and window alive while it slides out.
-  onOpenChanged: {
-    if (root.open) {
-      closeTimer.stop()
-      Qt.callLater(() => { if (root.open) root.slideOpen = true })
-    } else {
+  Component.onCompleted: {
+    if (root.active) {
+      root.keepMapped = true
+      Qt.callLater(() => { if (root.active) root.slideOpen = true })
+    }
+  }
+
+  // Keep the body and window alive while sliding out, then commit a blank
+  // transparent frame before unmapping the layer surface.
+  onActiveChanged: {
+    if (root.active) {
+      blankTimer.stop()
+      unmapTimer.stop()
+      root.blanked = false
+      root.keepMapped = true
+      Qt.callLater(() => { if (root.active) root.slideOpen = true })
+    } else if (root.keepMapped) {
       root.slideOpen = false
-      closeTimer.restart()
+      if (!root.monitorFocused) {
+        blankTimer.stop()
+        root.blanked = true
+        unmapTimer.restart()
+      } else {
+        blankTimer.restart()
+      }
     }
   }
 
   Timer {
-    id: closeTimer
-    interval: IslandConfig.motionDuration + 50
+    id: blankTimer
+    interval: IslandConfig.motionDuration + 20
+    onTriggered: {
+      root.blanked = true
+      unmapTimer.restart()
+    }
+  }
+
+  Timer {
+    id: unmapTimer
+    interval: 60
+    onTriggered: root.keepMapped = false
   }
 
   Component {

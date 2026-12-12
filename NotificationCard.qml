@@ -28,13 +28,45 @@ Rectangle {
   signal closed()
   signal expandRequested()
 
+  // Cached display fields keep a departing card intact while its remove
+  // transition runs after Quickshell destroys the Notification object.
+  property string cachedAppName: ""
+  property string cachedSummary: ""
+  property string cachedBody: ""
+  property string cachedThumb: ""
+
+  function syncSnapshot(): void {
+    if (!root.notification)
+      return
+    root.cachedAppName = root.notification.appName || ""
+    root.cachedSummary = root.notification.summary || ""
+    root.cachedBody = root.notification.body || ""
+    root.cachedThumb = root.notification.image || root.notification.appIcon || ""
+  }
+
+  function dismissCard(): void {
+    if (root.notification)
+      root.notification.dismiss()
+    root.closed()
+  }
+
+  onNotificationChanged: root.syncSnapshot()
+  Component.onCompleted: root.syncSnapshot()
+
+  Connections {
+    target: root.notification
+    ignoreUnknownSignals: true
+    function onAppNameChanged(): void { root.syncSnapshot() }
+    function onSummaryChanged(): void { root.syncSnapshot() }
+    function onBodyChanged(): void { root.syncSnapshot() }
+    function onImageChanged(): void { root.syncSnapshot() }
+    function onAppIconChanged(): void { root.syncSnapshot() }
+  }
+
   readonly property real pad: Math.round(IslandConfig.notifCardPadding * root.uiScale)
   readonly property real gap: Math.round(IslandConfig.notifCardSpacing * root.uiScale)
   readonly property real thumbSize: Math.round(IslandConfig.notifThumbSize * root.uiScale)
-  readonly property string thumbSource:
-    root.notification
-      ? (root.notification.image || root.notification.appIcon || "")
-      : ""
+  readonly property string thumbSource: root.cachedThumb
 
   // One pass over the actions: everything except the spec's "default" one,
   // which is instead triggered by clicking the card body.
@@ -75,16 +107,23 @@ Rectangle {
 
   HoverHandler { id: cardHover }
 
-  // Body click fires the default action (when there is one); a collapsed pile
-  // card asks its group to expand instead.
+  // Left-click fires the default action (or expands a collapsed pile);
+  // right-click dismisses the notification, matching the close button.
   MouseArea {
     id: bodyPress
     anchors.fill: parent
-    onClicked: {
-      if (root.collapsed)
+    acceptedButtons: Qt.LeftButton | Qt.RightButton
+    onClicked: (mouse) => {
+      if (mouse.button === Qt.RightButton) {
+        root.dismissCard()
+        return
+      }
+      if (root.collapsed) {
         root.expandRequested()
-      else if (root.defaultAction)
+      } else if (root.defaultAction) {
         root.defaultAction.invoke()
+        root.closed()
+      }
     }
   }
 
@@ -130,7 +169,7 @@ Rectangle {
           width: parent.width - closeBtn.width
           visible: root.showAppName
           elide: Text.ElideRight
-          text: root.notification ? root.notification.appName : ""
+          text: root.cachedAppName
           color: IslandConfig.foreground
           opacity: 0.7
           font.pixelSize: Math.round(IslandConfig.notifAppNameSize * root.uiScale)
@@ -162,10 +201,7 @@ Rectangle {
             anchors.margins: -Math.round(IslandConfig.spacingXs * root.uiScale)
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
-            onClicked: {
-              if (root.notification) root.notification.dismiss()
-              root.closed()
-            }
+            onClicked: root.dismissCard()
           }
         }
       }
@@ -175,7 +211,7 @@ Rectangle {
         visible: text !== ""
         wrapMode: Text.Wrap
         textFormat: Text.PlainText
-        text: root.notification ? root.notification.summary : ""
+        text: root.cachedSummary
         color: IslandConfig.foreground
         font.bold: true
         font.pixelSize: Math.round(IslandConfig.notifSummarySize * root.uiScale)
@@ -188,7 +224,7 @@ Rectangle {
         textFormat: Text.PlainText
         maximumLineCount: IslandConfig.notifBodyMaxLines
         elide: Text.ElideRight
-        text: root.notification ? root.notification.body : ""
+        text: root.cachedBody
         color: IslandConfig.foreground
         opacity: 0.8
         font.pixelSize: Math.round(IslandConfig.notifBodySize * root.uiScale)
@@ -262,7 +298,10 @@ Rectangle {
               anchors.fill: parent
               hoverEnabled: true
               cursorShape: Qt.PointingHandCursor
-              onClicked: actionBtn.modelData.invoke()
+              onClicked: {
+                actionBtn.modelData.invoke()
+                root.closed()
+              }
             }
           }
         }

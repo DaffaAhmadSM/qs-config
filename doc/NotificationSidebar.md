@@ -13,32 +13,43 @@ presented, grouped, or animated.
 
 ## 2. Project Structure and Dependencies
 
-- Instantiated by `Island.qml` inside the island overlay, driven by
-  `notificationsOpen`.
-- Imports `QtQuick`.
+- Instantiated by `Island.qml` per monitor, driven by `notificationsOpen`.
+- Imports `QtQuick`, `QtQuick.Controls.Basic`, `Quickshell`, `Quickshell.Wayland`,
+  `Quickshell.Networking`, `Quickshell.Bluetooth`, and
+  `Quickshell.Services.Pipewire`.
 - Uses the `Notifications` singleton (model and commands) and the
-  `IslandConfig` and `NotificationCard` types.
+  `IslandConfig`, `ControlTile`, `Icon`, `MediaView` and `NotificationCard`
+  types.
 - No build system; loaded directly by Quickshell.
 
 ## 3. Component Hierarchy and Role
 
-Root is `Item`. Inside it a `Rectangle` (`panel`) slides in from the right; a
-`Loader` (active while open or the close timer runs) builds an inline
-`sidebarBody` component. The body contains a header `Column` (title + "Clear
-all") and a `ListView` over `Notifications.display`. Each delegate is an `Item`
-that renders either a group header row or a card row (with a collapsed pile of
-back cards).
+Root is `PanelWindow` (`WlrLayershell.namespace:
+IslandConfig.notifLayerNamespace`) anchored right/top/bottom. Inside it a
+`Rectangle` (`panel`) slides in from the right; a `Loader` (active while mapped
+and not blanked) builds an inline `sidebarBody` component containing the header,
+control centre, and a `ListView` over `Notifications.display`. Each delegate is
+an `Item` that renders either a group header row or a card row (with a collapsed
+pile of back cards). Closing slides `panel` off-screen, blanks `panel` and the
+`Loader` (`blankTimer`), and then unmaps the `PanelWindow` (`unmapTimer`) after a
+transparent frame commits.
 
 ## 4. Properties
 
 | Property | Type | Default | Required | Description |
 |----------|------|---------|----------|-------------|
+| `monitor` | `ShellScreen` | — | Yes | Target screen for the `PanelWindow`. |
+| `monitorFocused` | bool | — | Yes | Whether this screen is currently focused; losing focus blanks and unmaps the surface. |
 | `uiScale` | real | — | Yes | Screen scale applied to all metrics. |
-| `open` | bool | — | Yes | Whether the sidebar is shown. |
+| `open` | bool | — | Yes | Whether the sidebar is requested open. |
+| `player` | var | — | Yes | Active `MprisPlayer` (or `null`) shown in the embedded `MediaView`. |
 | `widthPx` | real | derived | No (readonly) | Scaled sidebar width (`notifSidebarWidth`). |
 | `pad` | real | derived | No (readonly) | Scaled padding (`notifSidebarPadding`). |
 | `gap` | real | derived | No (readonly) | Scaled gap (`notifCardSpacing`). |
-| `ready` | bool | `false` | No | Suppresses the slide animation on the first real geometry pass. Set via `onWidthChanged`. |
+| `slideOpen` | bool | `false` | No | Deferred slide target set after mapping so the drawer slides in smoothly. |
+| `active` | bool | derived | No (readonly) | `open && monitorFocused`. |
+| `keepMapped` | bool | `false` | No | Imperative window `visible` state; held until slide-out and blank frame commit finish. |
+| `blanked` | bool | `false` | No | Hides `panel` and deactivates `Loader` right before unmap so Wayland commits a blank frame. |
 
 ### ListView delegate roles
 
@@ -62,8 +73,9 @@ replacing `ListView.spacing`).
 
 ## 5. Signals
 
-#### closed()
-Emitted when the sidebar asks to be closed. `Island` clears `notificationsOpen`.
+#### closeRequested()
+Emitted when the sidebar asks to be closed (e.g. `Escape`). `Island` clears
+`notificationsOpen`.
 
 ## 6. Methods
 
@@ -72,7 +84,8 @@ None declared. Row behaviour lives in signals on `Notifications`
 
 ## 7. Inter-Component Interactions
 
-- `Island` supplies `uiScale` and `open` and handles `closed`.
+- `Island` supplies `monitor`, `monitorFocused`, `uiScale`, `open` and `player`,
+  and handles `closeRequested`.
 - The `ListView.model` is `Notifications.display`; the panel calls
   `Notifications.clearAll()`, and each header row calls
   `Notifications.toggleGroup(appName)` / `Notifications.dismissGroup(appName)`.
@@ -90,9 +103,11 @@ None declared. Row behaviour lives in signals on `Notifications`
 
 ```qml
 NotificationSidebar {
-  anchors.fill: parent
+  monitor: root.monitor
+  monitorFocused: root.focused
   uiScale: root.uiScale
   open: root.notificationsOpen
-  onClosed: root.notificationsOpen = false
+  player: root.activePlayer
+  onCloseRequested: root.notificationsOpen = false
 }
 ```
